@@ -1,0 +1,11 @@
+[build]
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+
+[[redirects]]
+  from = "/raw/*"
+  to = "/.netlify/functions/raw-view?file=:splat"
+  status = 200
+  force = true

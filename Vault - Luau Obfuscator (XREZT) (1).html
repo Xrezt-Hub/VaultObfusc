@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vault — Luau Obfuscator</title>
+<meta name="claude:search" content="A Luau/Lua script obfuscator web tool, playful Roblox-style theme, locked to a folder the user picks on their own device. First run generates a 5-digit code stored in that folder; every later visit asks for the code before unlocking the obfuscator. Bright rounded editor with an input and output pane, string encoding and variable renaming for Lua/Luau scripts. Also called a script locker or vault.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+.raw-overlay{position:fixed;inset:0;background:rgba(10,14,26,.72);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
+.raw-overlay.hidden{display:none}
+.raw-box{background:#0b0b0b;color:#f5f5f5;border-radius:16px;max-width:860px;width:100%;max-height:80vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 0 rgba(0,0,0,.4)}
+.raw-box header{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;border-bottom:1px solid #262626;font-family:var(--mono);font-size:.78rem;color:#9aa0a6}
+.raw-box pre{margin:0;padding:18px;overflow:auto;font-family:var(--mono);font-size:.82rem;line-height:1.6;color:#ffffff;white-space:pre-wrap;word-break:break-word}
+.raw-box .row{padding:10px 18px;border-top:1px solid #262626}
+:root{
+  --bg:#eef5ff; --panel:#ffffff; --panel2:#f3f8ff; --border:#cfe0fb; --text:#162447; --muted:#6b7a9c;
+  --accent:#00a2ff; --accent2:#2563eb; --danger:#ff4d5e; --mono:'IBM Plex Mono','SFMono-Regular',Consolas,monospace;
+  --sans:'Nunito',-apple-system,BlinkMacSystemFont,sans-serif; --display:'Fredoka',var(--sans);
+  color-scheme: light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121a2e; --panel:#182544; --panel2:#1f2e52; --border:#2c3e68; --text:#eaf1ff; --muted:#8fa0c9;
+  }
+}
+:root[data-theme="dark"]{ --bg:#121a2e; --panel:#182544; --panel2:#1f2e52; --border:#2c3e68; --text:#eaf1ff; --muted:#8fa0c9; }
+*{box-sizing:border-box}
+html,body{height:100%}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100%}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:900px;margin:0 auto;padding:28px 18px 60px}
+h1{font-family:var(--display);font-size:1.5rem;font-weight:600;letter-spacing:.2px;margin:0 0 4px}
+.sub{color:var(--muted);font-size:.95rem;margin:0 0 28px;max-width:60ch}
+.card{background:var(--panel);border:2px solid var(--border);border-radius:20px;padding:24px;margin-bottom:16px;box-shadow:0 6px 0 var(--border)}
+.center{display:flex;flex-direction:column;align-items:flex-start;gap:14px}
+button{font-family:var(--display);font-size:.95rem;font-weight:600;border:none;background:var(--accent2);color:#fff;padding:12px 22px;border-radius:999px;cursor:pointer;box-shadow:0 4px 0 #173b9c;transition:transform .08s}
+button:active{transform:translateY(2px);box-shadow:0 2px 0 #173b9c}
+button.ghost{background:var(--panel2);color:var(--text);box-shadow:0 4px 0 var(--border)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input[type=text]{font-family:var(--mono);font-size:1.4rem;letter-spacing:.3em;background:var(--panel2);border:2px solid var(--border);color:var(--text);padding:10px 14px;border-radius:14px;width:9ch;text-align:center}
+.code-reveal{font-family:var(--mono);font-size:2rem;letter-spacing:.4em;background:var(--panel2);border:2px dashed var(--accent);color:var(--accent2);padding:14px 20px;border-radius:14px}
+.msg{font-size:.88rem;color:var(--muted);line-height:1.5}
+.msg.err{color:var(--danger)}
+.grid{display:grid;grid-template-columns:1fr;gap:16px}
+label{font-size:.8rem;color:var(--muted);display:block;margin-bottom:6px}
+textarea{width:100%;min-height:220px;background:var(--panel2);border:2px solid var(--border);color:var(--text);font-family:var(--mono);font-size:.82rem;line-height:1.5;border-radius:14px;padding:14px;resize:vertical}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.pill{font-family:var(--mono);font-size:.72rem;color:var(--muted);border:1px solid var(--border);padding:3px 9px;border-radius:999px;background:var(--panel2)}
+footer{color:var(--muted);font-size:.78rem;margin-top:30px}
+a{color:var(--accent)}
+.hidden{display:none !important}
+.xz-card{background:var(--panel2);border:2px solid var(--border);border-radius:16px;padding:18px;margin-top:18px}
+.xz-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px}
+.xz-head h2{font-family:var(--display);font-size:1.02rem;margin:0}
+.xz-field{margin-bottom:10px}
+.xz-field label{font-size:.76rem;color:var(--muted);margin-bottom:4px}
+.xz-field input[type=text],.xz-field input[type=password],.xz-field select,.xz-field textarea{
+  font-family:var(--mono);font-size:.82rem;background:var(--panel);border:2px solid var(--border);color:var(--text);
+  padding:9px 11px;border-radius:12px;width:100%;letter-spacing:normal;text-align:left}
+.xz-field textarea{min-height:70px;resize:vertical}
+.xz-row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:560px){.xz-row2{grid-template-columns:1fr}}
+.xz-url{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.xz-url code{font-family:var(--mono);font-size:.78rem;background:var(--panel);border:1px solid var(--border);padding:7px 10px;border-radius:10px;word-break:break-all;flex:1;min-width:200px}
+.xz-status{font-size:.82rem;margin-top:8px;padding:9px 12px;border-radius:10px;background:var(--panel);border:1px solid var(--border);color:var(--muted)}
+.xz-status.ok{color:#1a7f3c;border-color:#1a7f3c55}
+.xz-status.err{color:var(--danger);border-color:#ff4d5e55}
+.xz-status.busy{color:var(--accent2)}
+.xz-versions{margin-top:10px;max-height:160px;overflow:auto;border:1px solid var(--border);border-radius:10px}
+.xz-vrow{display:flex;justify-content:space-between;gap:8px;padding:7px 10px;font-size:.76rem;font-family:var(--mono);border-bottom:1px solid var(--border)}
+.xz-vrow:last-child{border-bottom:none}
+.xz-vrow span.vtag{color:var(--accent2);font-weight:600}
+.xz-vrow span.vtime{color:var(--muted)}
+.xz-toggle{background:none;border:none;color:var(--accent2);font-family:var(--sans);font-size:.8rem;font-weight:700;padding:0;box-shadow:none;cursor:pointer;text-decoration:underline}
+.xz-toggle:active{transform:none;box-shadow:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🔒 Vault — Luau Obfuscator</h1>
+  <p class="sub">Folder-locked workspace. Your access code lives inside a folder on this device — not on a server. Pick the same folder next time to unlock.</p>
+
+  <div id="step-unsupported" class="card hidden">
+    <p class="msg err">This browser can't do folder access (needs Chrome, Edge, Opera or Brave). Open this page in one of those to continue.</p>
+  </div>
+
+  <div id="step-connect" class="card hidden">
+    <div class="center">
+      <p class="msg">No folder connected yet on this device. Choose one — the vault will keep its access code there.</p>
+      <button id="btn-pick">Give access to a folder</button>
+    </div>
+  </div>
+
+  <div id="step-reconnect" class="card hidden">
+    <div class="center">
+      <p class="msg">A vault folder is remembered on this device, but the browser needs you to confirm it again.</p>
+      <button id="btn-reconnect">Reconnect folder</button>
+    </div>
+  </div>
+
+  <div id="step-reveal" class="card hidden">
+    <div class="center">
+      <p class="msg">First time in this folder. Your access code has been written there — <strong>write it down now</strong>. It can't be shown again, and there's no reset button here; deleting the lock file from the folder (outside this page) is the only way to clear it.</p>
+      <div class="code-reveal" id="code-shown">00000</div>
+      <button id="btn-reveal-continue">I've saved it — continue</button>
+    </div>
+  </div>
+
+  <div id="step-enter" class="card hidden">
+    <div class="center">
+      <p class="msg">Enter the 5-digit code stored in this folder.</p>
+      <input type="text" id="code-input" inputmode="numeric" maxlength="5" placeholder="•••••">
+      <div class="row">
+        <button id="btn-verify">Unlock</button>
+        <span class="pill" id="attempt-pill"></span>
+      </div>
+      <p class="msg err hidden" id="enter-err">Wrong code. Access blocked.</p>
+    </div>
+  </div>
+
+  <div id="step-tool" class="card hidden">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <span class="pill">unlocked</span>
+      <button class="ghost" id="btn-lock">Lock this session</button>
+    </div>
+    <div class="grid">
+      <div>
+        <label>Source — paste your Lua / Luau script</label>
+        <textarea id="input-src" spellcheck="false" placeholder="local function greet(name)&#10;  print(&quot;hi &quot; .. name)&#10;end"></textarea>
+      </div>
+      <div class="row">
+        <button id="btn-obf">Obfuscate</button>
+        <button class="ghost" id="btn-copy">Copy output</button>
+        <button class="ghost" id="btn-dl">Download .lua</button>
+        <button class="ghost" id="btn-raw">View raw</button>
+      </div>
+      <div>
+        <label>Output — valid Luau, renamed locals, encoded strings</label>
+        <textarea id="output-src" spellcheck="false" readonly placeholder="Obfuscated script appears here."></textarea>
+      </div>
+    </div>
+
+    <div class="xz-card">
+      <div class="xz-head">
+        <h2>🌐 Publish to your site (XREZT host)</h2>
+        <button type="button" class="xz-toggle" id="xz-settings-toggle">Settings</button>
+      </div>
+
+      <div id="xz-settings" class="hidden">
+        <div class="xz-row2">
+          <div class="xz-field">
+            <label>API endpoint (upload/update URL)</label>
+            <input type="text" id="xz-endpoint" placeholder="https://yoursite.com/api/raw/upload" value="/.netlify/functions/raw-upload">
+          </div>
+          <div class="xz-field">
+            <label>HTTP method</label>
+            <select id="xz-method">
+              <option value="POST" selected>POST</option>
+              <option value="PUT">PUT</option>
+            </select>
+          </div>
+        </div>
+        <div class="xz-row2">
+          <div class="xz-field">
+            <label>Auth header name</label>
+            <input type="text" id="xz-auth-header" placeholder="Authorization">
+          </div>
+          <div class="xz-field">
+            <label>Auth header value / API key</label>
+            <input type="password" id="xz-auth-value" placeholder="Bearer xxxxx">
+          </div>
+        </div>
+        <div class="xz-field">
+          <label>Request body template (JSON) — placeholders: {{filename}} {{content}} {{version}} {{timestamp}}</label>
+          <textarea id="xz-body-tmpl" spellcheck="false">{"filename":"{{filename}}","content":"{{content}}","version":"{{version}}","timestamp":"{{timestamp}}"}</textarea>
+        </div>
+        <div class="xz-row2">
+          <div class="xz-field">
+            <label>Response field for raw URL</label>
+            <input type="text" id="xz-resp-url-field" placeholder="url" value="url">
+          </div>
+          <div class="xz-field">
+            <label>Raw URL base (used if response has no absolute URL — {{filename}})</label>
+            <input type="text" id="xz-raw-base" placeholder="https://yoursite.com/raw/{{filename}}" value="https://vaultobfus.netlify.app/raw/{{filename}}">
+          </div>
+        </div>
+        <div class="row">
+          <button type="button" id="xz-save-cfg">Save settings</button>
+          <span class="pill" id="xz-cfg-saved-pill"></span>
+        </div>
+      </div>
+
+      <div class="xz-field" style="margin-top:4px">
+        <label>Filename on your site</label>
+        <input type="text" id="xz-filename" placeholder="obfuscated.lua" value="obfuscated.lua">
+      </div>
+
+      <div class="row">
+        <button type="button" id="xz-upload">Upload new</button>
+        <button type="button" class="ghost" id="xz-update">Update existing</button>
+        <button type="button" class="ghost" id="xz-copy-raw">Copy Raw URL</button>
+      </div>
+
+      <div class="xz-status" id="xz-status">No upload yet.</div>
+
+      <div class="xz-url hidden" id="xz-url-row">
+        <code id="xz-raw-url"></code>
+      </div>
+
+      <div class="xz-field" style="margin-top:12px">
+        <label>Version history (<span id="xz-vcount">0</span>) — <button type="button" class="xz-toggle" id="xz-versions-toggle">show</button></label>
+        <div class="xz-versions hidden" id="xz-versions"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>Variable renaming only touches locally-declared names and parameters; globals, services and table keys are left alone. Strings are stored as byte arrays and rebuilt at runtime. Like any obfuscator, this slows down reading — it doesn't make the script unreadable to a determined deobfuscator.</footer>
+</div>
+
+<div class="raw-overlay hidden" id="raw-overlay">
+  <div class="raw-box">
+    <header><span>raw output</span><button class="ghost" id="btn-raw-close" style="padding:4px 12px">Close</button></header>
+    <pre id="raw-text"></pre>
+    <div class="row"><button class="ghost" id="btn-raw-copy">Copy</button></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const LOCK_FILE = ".vault_lock.json";
+  let dirHandle = null, expectedCode = null;
+
+  function $(id){return document.getElementById(id);}
+  function show(id){$(id).classList.remove('hidden');}
+  function hideAll(){['step-unsupported','step-connect','step-reconnect','step-reveal','step-enter','step-tool'].forEach(i=>$(i).classList.add('hidden'));}
+
+  // --- tiny IndexedDB wrapper to persist the directory handle on this device ---
+  function idbOpen(){
+    return new Promise((res,rej)=>{
+      const r = indexedDB.open('vault-lock-db',1);
+      r.onupgradeneeded = ()=> r.result.createObjectStore('kv');
+      r.onsuccess = ()=> res(r.result);
+      r.onerror = ()=> rej(r.error);
+    });
+  }
+  async function idbGet(key){
+    const db = await idbOpen();
+    return new Promise((res,rej)=>{
+      const tx = db.transaction('kv','readonly').objectStore('kv').get(key);
+      tx.onsuccess = ()=> res(tx.result);
+      tx.onerror = ()=> rej(tx.error);
+    });
+  }
+  async function idbSet(key,val){
+    const db = await idbOpen();
+    return new Promise((res,rej)=>{
+      const tx = db.transaction('kv','readwrite').objectStore('kv').put(val,key);
+      tx.onsuccess = ()=> res();
+      tx.onerror = ()=> rej(tx.error);
+    });
+  }
+
+  async function init(){
+    if(!('showDirectoryPicker' in window)){ hideAll(); show('step-unsupported'); return; }
+    let saved;
+    try{ saved = await idbGet('dirHandle'); }catch(e){ saved = null; }
+    if(saved){
+      const perm = await saved.queryPermission({mode:'readwrite'});
+      if(perm === 'granted'){ dirHandle = saved; await afterConnected(); }
+      else { hideAll(); show('step-reconnect'); $('btn-reconnect').onclick = ()=> reconnect(saved); }
+    } else {
+      hideAll(); show('step-connect');
+    }
+  }
+
+  async function reconnect(handle){
+    try{
+      const perm = await handle.requestPermission({mode:'readwrite'});
+      if(perm === 'granted'){ dirHandle = handle; await afterConnected(); }
+    }catch(e){ /* user cancelled */ }
+  }
+
+  $('btn-pick') && ($('btn-pick').onclick = async ()=>{
+    try{
+      const handle = await window.showDirectoryPicker({mode:'readwrite'});
+      await idbSet('dirHandle', handle);
+      dirHandle = handle;
+      await afterConnected();
+    }catch(e){ /* user cancelled picker */ }
+  });
+
+  function randomCode(){
+    return String(Math.floor(10000 + Math.random()*90000));
+  }
+
+  async function afterConnected(){
+    let fileHandle, exists = true;
+    try{ fileHandle = await dirHandle.getFileHandle(LOCK_FILE, {create:false}); }
+    catch(e){ exists = false; }
+
+    if(!exists){
+      const code = randomCode();
+      const fh = await dirHandle.getFileHandle(LOCK_FILE, {create:true});
+      const w = await fh.createWritable();
+      await w.write(JSON.stringify({code}));
+      await w.close();
+      hideAll(); show('step-reveal');
+      $('code-shown').textContent = code;
+      expectedCode = code;
+      $('btn-reveal-continue').onclick = ()=>{ hideAll(); show('step-tool'); };
+      return;
+    }
+
+    const file = await fileHandle.getFile();
+    const text = await file.text();
+    try{ expectedCode = JSON.parse(text).code; }catch(e){ expectedCode = null; }
+    hideAll(); show('step-enter');
+    $('code-input').value='';
+    $('enter-err').classList.add('hidden');
+    $('code-input').focus();
+  }
+
+  let attempts = 0;
+  $('btn-verify') && ($('btn-verify').onclick = ()=>{
+    const v = $('code-input').value.trim();
+    if(expectedCode && v === expectedCode){
+      hideAll(); show('step-tool');
+    } else {
+      attempts++;
+      $('enter-err').classList.remove('hidden');
+      $('attempt-pill').textContent = attempts+' attempt'+(attempts===1?'':'s');
+      $('code-input').value='';
+    }
+  });
+  $('code-input') && $('code-input').addEventListener('keydown', e=>{ if(e.key==='Enter') $('btn-verify').click(); });
+
+  $('btn-lock') && ($('btn-lock').onclick = ()=>{ hideAll(); show('step-connect'); dirHandle=null; expectedCode=null; init(); });
+
+  // ---------------- Obfuscation engine ----------------
+  const KEYWORDS = new Set(["and","break","do","else","elseif","end","false","for","function","goto","if","in","local","nil","not","or","repeat","return","then","true","until","while"]);
+
+  function tokenize(src){
+    const toks=[]; let i=0; const n=src.length;
+    function longBracketLevel(){ let j=i+1,lvl=0; while(src[j]==='='){lvl++;j++;} if(src[j]==='[') return {lvl, end:j+1}; return null; }
+    function readLongBracket(lvl,start){ const closeSeq=']'+'='.repeat(lvl)+']'; const idx=src.indexOf(closeSeq,start); if(idx===-1) return {end:n}; return {end: idx+closeSeq.length}; }
+    while(i<n){
+      const c=src[i];
+      if(/\s/.test(c)){ let j=i; while(j<n && /\s/.test(src[j])) j++; toks.push({type:'ws'}); i=j; continue; }
+      if(c==='-' && src[i+1]==='-'){
+        let j=i+2;
+        if(src[j]==='['){ const save=i; i=j; const lb=longBracketLevel();
+          if(lb){ const r=readLongBracket(lb.lvl, lb.end); toks.push({type:'comment'}); i=r.end; continue; }
+          i=save; }
+        let k=i+2; while(k<n && src[k]!=='\n') k++;
+        toks.push({type:'comment'}); i=k; continue;
+      }
+      if(c==='['){ const lb=longBracketLevel();
+        if(lb){ const r=readLongBracket(lb.lvl, lb.end); toks.push({type:'longstring', value: src.slice(i,r.end)}); i=r.end; continue; } }
+      if(c==='"'||c==="'"){
+        const q=c; let j=i+1; let raw=c;
+        while(j<n){ const ch=src[j]; raw+=ch; if(ch==='\\'){ j++; if(j<n){raw+=src[j]; j++;} continue; } if(ch===q){ j++; break; } j++; }
+        toks.push({type:'string', inner: raw.slice(1,-1)}); i=j; continue;
+      }
+      if(/[0-9]/.test(c) || (c==='.' && /[0-9]/.test(src[i+1]))){
+        const m = src.slice(i).match(/^0[xX][0-9a-fA-F]+|^\d+\.?\d*(?:[eE][+-]?\d+)?|^\.\d+(?:[eE][+-]?\d+)?/);
+        toks.push({type:'number', value:m[0]}); i+=m[0].length; continue;
+      }
+      if(/[A-Za-z_]/.test(c)){
+        const m = src.slice(i).match(/^[A-Za-z_][A-Za-z0-9_]*/); const v=m[0];
+        toks.push({type: KEYWORDS.has(v)?'keyword':'name', value:v}); i+=v.length; continue;
+      }
+      const three = src.slice(i,i+3);
+      if(three==='...'){ toks.push({type:'symbol',value:three}); i+=3; continue; }
+      const two = src.slice(i,i+2);
+      if(['==','~=','<=','>=','..','::','//'].includes(two)){ toks.push({type:'symbol',value:two}); i+=2; continue; }
+      toks.push({type:'symbol', value:c}); i+=1;
+    }
+    toks.push({type:'eof',value:''});
+    return toks;
+  }
+
+  function unescapeLua(inner){
+    const bytes=[]; let i=0;
+    while(i<inner.length){
+      const ch=inner[i];
+      if(ch==='\\'){
+        const nx=inner[i+1];
+        const map={n:10,t:9,r:13,a:7,b:8,f:12,v:11,'\\':92,'"':34,"'":39,'0':0};
+        if(nx>='0'&&nx<='9'){ let j=i+1,s=''; while(j<inner.length && inner[j]>='0'&&inner[j]<='9' && s.length<3){s+=inner[j];j++;} bytes.push(parseInt(s,10)%256); i=j; continue; }
+        else if(nx==='x'){ const h=inner.slice(i+2,i+4); bytes.push(parseInt(h,16)); i+=4; continue; }
+        else if(map[nx]!==undefined){ bytes.push(map[nx]); i+=2; continue; }
+        else { bytes.push(nx.charCodeAt(0)); i+=2; continue; }
+      } else { bytes.push(ch.charCodeAt(0)); i++; }
+    }
+    return bytes;
+  }
+
+  function randName(seed){
+    const letters='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    const all=letters+'0123456789';
+    let s='_'+letters[Math.floor(Math.random()*letters.length)];
+    for(let k=0;k<7;k++) s+= all[Math.floor(Math.random()*all.length)];
+    return s+seed;
+  }
+
+  function prevNonWs(toks, idx){ for(let j=idx-1;j>=0;j--){ if(toks[j].type!=='ws' && toks[j].type!=='comment') return toks[j]; } return null; }
+  function isPrefixExpEnd(tok){ if(!tok) return false; if(tok.type==='name') return true; if(tok.type==='symbol' && (tok.value===')'||tok.value===']')) return true; return false; }
+
+  function obfuscate(src){
+    const toks = tokenize(src);
+    const localNames = new Set();
+    for(let idx=0; idx<toks.length; idx++){
+      const t=toks[idx];
+      if(t.type==='keyword' && t.value==='local'){
+        let j=idx+1; while(toks[j] && toks[j].type==='ws') j++;
+        if(toks[j] && toks[j].type==='keyword' && toks[j].value==='function'){
+          j++; while(toks[j]&&toks[j].type==='ws') j++;
+          if(toks[j] && toks[j].type==='name') localNames.add(toks[j].value);
+        } else {
+          let guard=0;
+          while(toks[j] && guard<200){
+            if(toks[j].type==='name') localNames.add(toks[j].value);
+            if(toks[j].type==='symbol' && toks[j].value==='=') break;
+            if(toks[j].type==='keyword') break;
+            j++; guard++;
+          }
+        }
+      }
+      if(t.type==='keyword' && t.value==='function'){
+        let j=idx+1, depth=0, started=false, guard=0;
+        while(j<toks.length && guard<300){
+          if(toks[j].type==='symbol' && toks[j].value==='('){ started=true; depth++; j++; guard++; continue; }
+          if(started){
+            if(toks[j].type==='symbol' && toks[j].value===')') break;
+            if(toks[j].type==='name') localNames.add(toks[j].value);
+          }
+          j++; guard++;
+        }
+      }
+    }
+    localNames.delete('self');
+    const mapping={}; let seed=1;
+    for(const nm of localNames) mapping[nm]=randName(seed++);
+
+    const KEY = 37 + Math.floor(Math.random()*50);
+    const stringTable=[];
+    const decoderName = randName(9001);
+    const tableVarName = randName(9002);
+
+    let out='';
+    for(let idx=0; idx<toks.length; idx++){
+      const t=toks[idx];
+      if(t.type==='ws' || t.type==='comment') continue;
+      if(t.type==='name' && mapping[t.value]!==undefined){
+        const prev = prevNonWs(toks, idx);
+        out += (prev && prev.type==='symbol' && (prev.value==='.'||prev.value===':') ? t.value : mapping[t.value]) + ' ';
+        continue;
+      }
+      if(t.type==='string'){
+        const bytes = unescapeLua(t.inner).map(b => (b+KEY)%256);
+        stringTable.push(bytes);
+        const callExpr = decoderName+'('+tableVarName+'['+stringTable.length+'])';
+        const prev = prevNonWs(toks, idx);
+        out += (isPrefixExpEnd(prev) ? '('+callExpr+')' : callExpr) + ' ';
+        continue;
+      }
+      out += t.value + ' ';
+    }
+    const tableLiteral = '{' + stringTable.map(arr=>'{'+arr.join(',')+'}').join(',') + '}';
+    const header = 'local '+tableVarName+'='+tableLiteral+';local function '+decoderName+'(t) local r={} for i=1,#t do r[i]=string.char((t[i]-'+KEY+')%256) end return table.concat(r) end;\n';
+    return header + out;
+  }
+
+  $('btn-obf') && ($('btn-obf').onclick = ()=>{
+    const src = $('input-src').value;
+    if(!src.trim()) return;
+    try{ $('output-src').value = obfuscate(src); }
+    catch(e){ $('output-src').value = '-- obfuscation failed: '+e.message; }
+  });
+  $('btn-copy') && ($('btn-copy').onclick = ()=>{ navigator.clipboard && navigator.clipboard.writeText($('output-src').value); });
+  $('btn-raw') && ($('btn-raw').onclick = ()=>{
+    $('raw-text').textContent = $('output-src').value || '-- nothing obfuscated yet';
+    $('raw-overlay').classList.remove('hidden');
+  });
+  $('btn-raw-close') && ($('btn-raw-close').onclick = ()=> $('raw-overlay').classList.add('hidden'));
+  $('btn-raw-copy') && ($('btn-raw-copy').onclick = ()=>{ navigator.clipboard && navigator.clipboard.writeText($('raw-text').textContent); });
+  $('raw-overlay') && $('raw-overlay').addEventListener('click', e=>{ if(e.target.id==='raw-overlay') $('raw-overlay').classList.add('hidden'); });
+  $('btn-dl') && ($('btn-dl').onclick = ()=>{
+    const blob = new Blob([$('output-src').value||''], {type:'text/plain'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'obfuscated.lua'; a.click();
+  });
+
+  // ---------------- XREZT raw-hosting integration ----------------
+  (function(){
+    const CFG_KEY = 'xrezt_host_cfg';
+    const VER_PREFIX = 'xrezt_versions__'; // + filename
+
+    function xz$(id){ return document.getElementById(id); }
+
+    function loadCfg(){
+      try{ return JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); }
+      catch(e){ return {}; }
+    }
+    function saveCfg(cfg){ localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); }
+
+    function applyCfgToForm(cfg){
+      // only overwrite a field if it was actually saved before — otherwise keep the HTML's own defaults
+      if(cfg.endpoint !== undefined) xz$('xz-endpoint').value = cfg.endpoint;
+      if(cfg.method !== undefined) xz$('xz-method').value = cfg.method;
+      if(cfg.authHeader !== undefined) xz$('xz-auth-header').value = cfg.authHeader;
+      if(cfg.authValue !== undefined) xz$('xz-auth-value').value = cfg.authValue;
+      if(cfg.bodyTmpl !== undefined) xz$('xz-body-tmpl').value = cfg.bodyTmpl;
+      if(cfg.respUrlField !== undefined) xz$('xz-resp-url-field').value = cfg.respUrlField;
+      if(cfg.rawBase !== undefined) xz$('xz-raw-base').value = cfg.rawBase;
+    }
+    function readCfgFromForm(){
+      return {
+        endpoint: xz$('xz-endpoint').value.trim(),
+        method: xz$('xz-method').value,
+        authHeader: xz$('xz-auth-header').value.trim(),
+        authValue: xz$('xz-auth-value').value,
+        bodyTmpl: xz$('xz-body-tmpl').value,
+        respUrlField: xz$('xz-resp-url-field').value.trim() || 'url',
+        rawBase: xz$('xz-raw-base').value.trim()
+      };
+    }
+
+    function getVersions(filename){
+      try{ return JSON.parse(localStorage.getItem(VER_PREFIX+filename) || '[]'); }
+      catch(e){ return []; }
+    }
+    function pushVersion(filename, entry){
+      const list = getVersions(filename);
+      list.unshift(entry);
+      localStorage.setItem(VER_PREFIX+filename, JSON.stringify(list));
+      return list;
+    }
+    function renderVersions(filename){
+      const list = getVersions(filename);
+      xz$('xz-vcount').textContent = list.length;
+      xz$('xz-versions').innerHTML = list.map(v =>
+        '<div class="xz-vrow"><span class="vtag">v'+v.version+'</span><span>'+
+        (v.url ? v.url.replace(/^https?:\/\//,'') : '(no url)') +
+        '</span><span class="vtime">'+v.timestamp+'</span></div>'
+      ).join('') || '<div class="xz-vrow"><span>No versions yet.</span></div>';
+    }
+
+    function setStatus(msg, kind){
+      const el = xz$('xz-status');
+      el.textContent = msg;
+      el.className = 'xz-status' + (kind ? ' '+kind : '');
+    }
+
+    function fillTemplate(tmpl, vars){
+      return tmpl.replace(/\{\{(\w+)\}\}/g, (m, key) => {
+        const v = vars[key] !== undefined ? String(vars[key]) : '';
+        return JSON.stringify(v).slice(1,-1); // JSON-escape so it's safe inside the JSON template
+      });
+    }
+
+    function resolveByPath(obj, path){
+      return path.split('.').reduce((o,k)=> (o && o[k]!==undefined) ? o[k] : undefined, obj);
+    }
+
+    async function publish(mode){
+      const cfg = loadCfg();
+      const filename = xz$('xz-filename').value.trim();
+      const content = $('output-src').value;
+
+      if(!cfg.endpoint){ setStatus('No API endpoint configured. Open Settings and set one.', 'err'); return; }
+      if(!filename){ setStatus('Enter a filename first.', 'err'); return; }
+      if(!content.trim()){ setStatus('Nothing to upload — obfuscate a script first.', 'err'); return; }
+
+      const versions = getVersions(filename);
+      const nextVersion = (mode === 'update' && versions.length) ? versions[0].version + 1 : (versions.length ? versions[versions.length-1].version + versions.length + 1 : 1);
+      const version = versions.length ? (versions[0].version + 1) : 1;
+      const timestamp = new Date().toISOString();
+
+      let bodyStr;
+      try{
+        bodyStr = fillTemplate(cfg.bodyTmpl || xz$('xz-body-tmpl').value, {
+          filename, content, version, timestamp, mode
+        });
+        JSON.parse(bodyStr); // validate it's still valid JSON after substitution
+      }catch(e){
+        setStatus('Request body template is not valid JSON after filling in values: '+e.message, 'err');
+        return;
+      }
+
+      const headers = {'Content-Type':'application/json'};
+      if(cfg.authHeader && cfg.authValue) headers[cfg.authHeader] = cfg.authValue;
+
+      setStatus((mode==='update' ? 'Updating' : 'Uploading')+' '+filename+'…', 'busy');
+      xz$('xz-upload').disabled = true; xz$('xz-update').disabled = true;
+
+      try{
+        const res = await fetch(cfg.endpoint, { method: cfg.method || 'POST', headers, body: bodyStr });
+        const rawText = await res.text();
+        let data = {};
+        try{ data = JSON.parse(rawText); }catch(e){ /* non-JSON response, keep raw text */ }
+
+        if(!res.ok){
+          setStatus('Upload failed: HTTP '+res.status+' — '+(rawText.slice(0,200)||res.statusText), 'err');
+          return;
+        }
+
+        let rawUrl = resolveByPath(data, cfg.respUrlField || 'url');
+        if(!rawUrl && cfg.rawBase){
+          rawUrl = cfg.rawBase.replace(/\{\{filename\}\}/g, encodeURIComponent(filename));
+        }
+        if(!rawUrl){
+          setStatus('Upload succeeded (HTTP '+res.status+') but no raw URL was found in the response or raw-base config.', 'err');
+          return;
+        }
+
+        pushVersion(filename, {version, timestamp, url: rawUrl});
+        renderVersions(filename);
+
+        xz$('xz-raw-url').textContent = rawUrl;
+        xz$('xz-url-row').classList.remove('hidden');
+        setStatus((mode==='update'?'Updated':'Uploaded')+' as v'+version+' at '+timestamp, 'ok');
+      }catch(e){
+        setStatus('Network/request error: '+e.message, 'err');
+      }finally{
+        xz$('xz-upload').disabled = false; xz$('xz-update').disabled = false;
+      }
+    }
+
+    xz$('xz-settings-toggle').onclick = ()=>{
+      xz$('xz-settings').classList.toggle('hidden');
+      xz$('xz-settings-toggle').textContent = xz$('xz-settings').classList.contains('hidden') ? 'Settings' : 'Hide settings';
+    };
+    xz$('xz-versions-toggle').onclick = ()=>{
+      xz$('xz-versions').classList.toggle('hidden');
+      xz$('xz-versions-toggle').textContent = xz$('xz-versions').classList.contains('hidden') ? 'show' : 'hide';
+    };
+    xz$('xz-save-cfg').onclick = ()=>{
+      saveCfg(readCfgFromForm());
+      xz$('xz-cfg-saved-pill').textContent = 'saved ✓';
+      setTimeout(()=>{ xz$('xz-cfg-saved-pill').textContent=''; }, 1800);
+    };
+    xz$('xz-upload').onclick = ()=> publish('upload');
+    xz$('xz-update').onclick = ()=> publish('update');
+    xz$('xz-copy-raw').onclick = ()=>{
+      const url = xz$('xz-raw-url').textContent;
+      if(!url){ setStatus('No raw URL yet — upload or update first.', 'err'); return; }
+      navigator.clipboard && navigator.clipboard.writeText(url);
+      setStatus('Raw URL copied to clipboard.', 'ok');
+    };
+    xz$('xz-filename').addEventListener('change', ()=> renderVersions(xz$('xz-filename').value.trim()));
+
+    applyCfgToForm(loadCfg());
+    renderVersions(xz$('xz-filename').value.trim());
+  })();
+
+  init();
+})();
+</script>
+</body>
+</html>
